@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>トントン紙相撲（試作 v1.1）</title>
+<link rel="canonical" href="https://tonton-kamizumo.pages.dev/">
+<meta name="description" content="スマホを机に置いて、机を叩く。叩き方で紙の力士が取る、ひとり紙相撲。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2A1E14;--paper:#FBF6EA;--red:#C8372A;--sub:#7A6A58}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#C89B6A;color:var(--ink);font:16px/1.55 "Zen Maru Gothic",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-end;padding:20px 18px calc(24px + env(safe-area-inset-bottom));pointer-events:none}
+.ov.on{display:flex}
+.box{pointer-events:auto;background:var(--paper);border-radius:18px;padding:18px 18px 16px;width:min(420px,100%);box-shadow:0 6px 0 rgba(60,35,15,.25)}
+.box h1{font-family:"Dela Gothic One";font-weight:400;font-size:34px;line-height:1.15;margin:0 0 6px}
+.box h2{font-family:"Dela Gothic One";font-weight:400;font-size:24px;line-height:1.2;margin:0 0 6px}
+.box p{margin:0 0 10px;font-size:14px}
+.box ul{margin:0 0 12px;padding:0;list-style:none;font-size:14px;display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:0}
+.box li{display:contents}
+.box li>*{padding:6px 0;border-bottom:1px dashed #e2d6bf}
+.box li b{padding-right:14px}
+.box li b{white-space:nowrap}
+.box p,.box li span{word-break:auto-phrase;line-break:strict}
+.nw{white-space:nowrap}
+.logo{pointer-events:none;font-family:"Dela Gothic One";font-weight:400;white-space:nowrap;font-size:clamp(30px,11.5vw,64px);line-height:1;color:var(--paper);text-shadow:0 4px 0 rgba(60,35,15,.45);margin:calc(6vh + env(safe-area-inset-top)) 0 auto;text-align:center}
+.btn{display:block;width:100%;min-height:48px;border-radius:14px;background:var(--red);color:#fff;font-weight:700;font-size:17px;margin-top:6px}
+.btn.sub{background:transparent;color:var(--sub);font-size:14px;min-height:40px}
+.btn.dark{background:var(--ink)}
+a.btn{text-align:center;line-height:48px;text-decoration:none}
+#st{position:fixed;left:10px;bottom:calc(4px + env(safe-area-inset-bottom));font-size:10px;color:rgba(42,30,20,.55);pointer-events:none}
+</style></head><body>
+<canvas id="cv"></canvas>
+
+<div class="ov on" id="oTitle">
+<div class="logo">トントン紙相撲</div>
+<div class="box">
+  <p>スマホを机に置いて、<span class="nw">そばの机を叩く。</span><br>叩き方で、<span class="nw">紙の力士が取る。</span></p>
+  <ul>
+    <li><b>トン</b><span>押す</span></li>
+    <li><b>ドン！</b><span>強く叩くと、<span class="nw">突っ張り。</span><br>強いほど、<span class="nw">自分もぐらつく。</span></span></li>
+    <li><b>トトトト</b><span>連打で、<span class="nw">こらえる。</span><br><span class="nw">ぐらつきがおさまる。</span></span></li>
+    <li><b>「ぐっ…」</b><span>相手がためたら、<span class="nw">叩くのを止める。</span><br>突進に合わせて<span class="nw">ドン！ではたき込み。</span></span></li>
+  </ul>
+  <button class="btn" id="bStart">はじめる</button>
+  <button class="btn sub" id="bRecal">感度を合わせ直す</button>
+</div></div>
+
+<div class="ov" id="oCal"><div class="box">
+  <h2 id="calH">スマホを机に置いて</h2>
+  <p id="calP">画面を上にして置き、手をはなしてください。</p>
+</div></div>
+
+<div class="ov" id="oMid"><div class="box">
+  <h2 id="midH"></h2>
+  <p id="midP"></p>
+  <button class="btn" id="bNext">次の取組へ</button>
+</div></div>
+
+<div class="ov" id="oEnd"><div class="box">
+  <h2 id="endH"></h2>
+  <p id="endP"></p>
+  <button class="btn" id="bCopy">結果をコピー</button>
+  <a class="btn dark" id="bX" href="#" target="_blank" rel="noopener">Xにポスト</a>
+  <button class="btn sub" id="bAgain">もう一度（序ノ口から）</button>
+</div></div>
+<div id="st"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const SHARE_URL='https://tonton-kamizumo.pages.dev/';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a);
+const cv=$('#cv'),ctx=cv.getContext('2d');let W=0,H=0,dpr=1;
+function fit(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr}
+addEventListener('resize',fit);fit();
+
+// ---------- 音 ----------
+let AC=null;
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}}
+function noise(dur,freq,gain,q=1){if(!AC)return;const n=AC.sampleRate*dur,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
+  const s=AC.createBufferSource();s.buffer=b;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=freq;f.Q.value=q;const g=AC.createGain();g.gain.value=gain;s.connect(f).connect(g).connect(AC.destination);s.start()}
+function tone(fr,dur,gain,type='sine',to){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=fr;if(to)o.frequency.exponentialRampToValueAtTime(to,AC.currentTime+dur);g.gain.setValueAtTime(gain,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+dur)}
+const sThump=k=>{noise(.12,260+k*60,clamp(.15+k*.12,.1,.9));tone(90,.12,clamp(k*.08,.03,.35),'sine',50)};
+const sClack=()=>{tone(1800,.06,.25,'square');setTimeout(()=>tone(1650,.08,.25,'square'),140)};
+const sBoom=()=>{tone(70,.6,.6,'sine',40);noise(.4,300,.4)};
+
+// ---------- センサー ----------
+const S={lx:0,ly:0,lz:0,beta:0,gamma:0,n:0,on:false};let gx=0,gy=0,gz=0;
+const lm=()=>Math.hypot(S.lx,S.ly,S.lz);
+let live=0,ignoreUntil=0;
+let dOn=false,dPk=0,dLast=0;
+function detect(m,th,cb){const n=performance.now();if(n<ignoreUntil){dOn=false;return}
+  if(!dOn){if(m>th&&n-dLast>90){dOn=true;dPk=m}}else{dPk=Math.max(dPk,m);if(m<th*.5){dOn=false;dLast=n;cb(dPk,n)}}}
+function onMotion(e){
+  const a=e.acceleration,g=e.accelerationIncludingGravity||{};
+  if(a&&a.x!=null){S.lx=a.x;S.ly=a.y||0;S.lz=a.z||0}
+  else{const x=g.x||0,y=g.y||0,z=g.z||0;gx+=(x-gx)*.1;gy+=(y-gy)*.1;gz+=(z-gz)*.1;S.lx=x-gx;S.ly=y-gy;S.lz=z-gz}
+  S.n++;const m=lm();live=Math.max(live,m);
+  if(mode==='cal')calMotion(m);
+  else if(mode==='bout'&&B.phase==='go')detect(m,TH,tap);
+}
+addEventListener('deviceorientation',e=>{S.beta=e.beta||0;S.gamma=e.gamma||0});
+async function permit(){
+  const ps=[];
+  if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)ps.push(DeviceMotionEvent.requestPermission());
+  if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)ps.push(DeviceOrientationEvent.requestPermission());
+  try{const r=await Promise.all(ps);if(r.some(x=>x!=='granted'))return false}catch(e){return false}
+  if(!S.on){addEventListener('devicemotion',onMotion);S.on=true}
+  return true;
+}
+let hz=0;setInterval(()=>{hz=S.n;S.n=0;$('#st').textContent=`v1.1・動き ${hz}回/秒・しきい値 ${TH.toFixed(2)}`},1000);
+// 画面にさわった揺れは数えない
+addEventListener('touchstart',()=>{ignoreUntil=performance.now()+300;if(mode==='bout'&&B.phase==='go')say('画面じゃなくて、机を','#7A6A58')},{passive:true});
+
+// ---------- 感度合わせ ----------
+let TH=.5;try{const v=parseFloat(localStorage.getItem('tonton_th'));if(v>0)TH=v}catch(e){}
+let hasCal=false;try{hasCal=!!localStorage.getItem('tonton_th')}catch(e){}
+const cal={step:0,t:0,noise:0,peaks:[],tmp:.15};
+function startCal(){mode='cal';cal.step=0;cal.t=0;cal.noise=0;cal.peaks=[];show('oCal');setCal('スマホを机に置いて','画面を上にして置き、手をはなしてください。')}
+function setCal(h,p){$('#calH').textContent=h;$('#calP').textContent=p}
+function calMotion(m){
+  if(cal.step===1)cal.noise=Math.max(cal.noise,m);
+  if(cal.step===2)detect(m,cal.tmp,pk=>{cal.peaks.push(pk);sThump(1.5);setCal(`トン ${cal.peaks.length}／3`,'そのまま、ふつうの強さで。');if(cal.peaks.length>=3)finishCal()});
+}
+function calUpdate(dt){
+  cal.t+=dt;
+  if(cal.step===0){const flat=Math.abs(S.beta)<20&&Math.abs(S.gamma)<20;if(flat&&cal.t>.6||cal.t>5){cal.step=1;cal.t=0;cal.noise=0;setCal('そのまま…','机の揺れを測っています。')}}
+  else if(cal.step===1&&cal.t>1.2){cal.step=2;cal.t=0;cal.tmp=Math.max(.12,cal.noise*3);setCal('机をトントン 3回','スマホのそば（10〜20cm）を、ふつうの強さで。')}
+}
+function finishCal(){
+  const p=cal.peaks.slice().sort((a,b)=>a-b);
+  TH=Math.max(cal.noise*2.5,p[0]*.45,.08);
+  try{localStorage.setItem('tonton_th',String(TH))}catch(e){}
+  hasCal=true;setCal('感度を合わせました','');setTimeout(()=>newGame(),700);
+}
+
+// ---------- 力士と取組 ----------
+const OPS=[
+ {rank:'序ノ口',name:'半紙山',col:'#F7F3EA',ac:'#2B2B2B',push:.07,ch:[3,4.5],pow:.15,stab:.9},
+ {rank:'序二段',name:'チラシ丸',col:'#F4D35E',ac:'#D1495B',push:.10,ch:[2.6,4],pow:.18,stab:1},
+ {rank:'幕下',name:'新聞錦',col:'#D9D6CF',ac:'#3A3A3A',push:.12,ch:[2.2,3.5],pow:.2,stab:1.1},
+ {rank:'大関',name:'千代紙海',col:'#E0475B',ac:'#F2C14E',push:.14,ch:[1.9,3],pow:.22,stab:1.2},
+ {rank:'横綱',name:'段ボール嵐',col:'#B8895A',ac:'#5A3B22',push:.17,ch:[1.6,2.6],pow:.26,stab:1.5},
+];
+const ME={col:'#2E4E86',ac:'#F2E3C6'};
+let mode='title',B=null,wins=0,shake=0,msg='',msgC='#C8372A',mt=0,lastPk=0,lastK=0;
+function say(s,c='#C8372A'){msg=s;msgC=c;mt=1.4}
+const mkW=st=>({th:0,w:0,h:0,vh:0,fall:0,stab:st});
+function newBout(){
+  const op=OPS[wins];
+  B={op,x:0,me:mkW(1),cpu:mkW(op.stab),phase:'miai',t:1.6,lastTap:0,hold:0,ch:'none',chT:0,nextCh:rnd(...op.ch)+1,amb:.5,last:'押し',kima:''};
+  mode='bout';show(null);say(`${op.rank}　${op.name}`,'#2A1E14');
+}
+function newGame(){wins=0;newBout()}
+
+function tap(pk,n){
+  const k=clamp(pk/TH,1,6);lastPk=pk;lastK=k;
+  const gap=n-B.lastTap;B.lastTap=n;
+  sThump(k);shake=Math.min(1,.2+k*.12);
+  const me=B.me,c=B.cpu;
+  me.vh=Math.max(me.vh,40+k*25);c.vh=Math.max(c.vh,30+k*20);
+  me.w+=(Math.random()-.5)*k*(k>=2?.9:.4);c.w+=(Math.random()-.5)*k*.35;
+  if(gap<230){B.hold=.6;me.w*=.4;me.th*=.7;B.x+=.015;B.last='こらえる';say('こらえる','#2E4E86')}
+  else if(gap>600&&k>=3){
+    if(B.ch==='charge'){c.w+=7;B.last='はたき込み';say('はたき込み!')}
+    else{me.w+=(Math.random()<.5?-1:1)*2;B.last='空振り';say('空振り…','#7A6A58')}
+  }
+  else if(k>=2){B.x+=.15;c.w-=.8;B.last='突っ張り';say('突っ張り')}
+  else{B.x+=.08;B.last='押し';say('押し','#2A1E14')}
+}
+
+function stepW(w,dt){
+  if(w.fall){w.fall+=dt;const t=Math.sign(w.th)||1;w.th+=(t*1.6-w.th)*Math.min(1,dt*6)}
+  else{const K=18*w.stab;w.w+=(-K*w.th-3*w.w)*dt;w.th+=w.w*dt}
+  w.vh-=900*dt;w.h+=w.vh*dt;if(w.h<0){w.h=0;w.vh=0}
+}
+function boutUpdate(dt){
+  stepW(B.me,dt);stepW(B.cpu,dt);
+  if(B.phase==='miai'){B.t-=dt;if(B.t<=0){B.phase='go';sClack();say('はっけよい!')}return}
+  if(B.phase==='end'){B.t-=dt;if(B.t<=0)afterBout();return}
+  const op=B.op,me=B.me,c=B.cpu,held=B.hold>0;
+  B.hold-=dt;
+  B.x-=op.push*dt*(held?.3:1);
+  B.amb-=dt;if(B.amb<=0){B.amb=rnd(.35,.75);c.vh=Math.max(c.vh,rnd(50,110));me.vh=Math.max(me.vh,30);c.w+=rnd(-.3,.3);me.w+=rnd(-.15,.15);sThump(.4)}
+  if(B.ch==='none'){B.nextCh-=dt;if(B.nextCh<=0){B.ch='tame';B.chT=.7}}
+  else if(B.ch==='tame'){c.w+=(-.35-c.th)*30*dt;B.chT-=dt;
+    if(B.chT<=0){B.ch='charge';B.chT=.5;c.w+=4;B.x-=op.pow*(held?.4:1);me.w-=held?.5:1.6;sThump(3);shake=1;c.vh=160;me.vh=120;say(held?'こらえた!':'相手の突進!',held?'#2E4E86':'#C8372A')}}
+  else if(B.ch==='charge'){B.chT-=dt;if(B.chT<=0){B.ch='none';B.nextCh=rnd(...op.ch)}}
+  if(Math.abs(c.th)>1.05){c.fall=.001;end(true,B.last==='はたき込み'?'はたき込み':'突き倒し')}
+  else if(Math.abs(me.th)>1.05){me.fall=.001;end(false,'叩きすぎて、ひとりで倒れた')}
+  else if(B.x>=1){c.fall=.001;c.th=-.2;end(true,B.last==='突っ張り'?'突き出し':'寄り切り')}
+  else if(B.x<=-1){me.fall=.001;me.th=-.2;end(false,'寄り切られ')}
+}
+function end(win,kima){B.phase='end';B.t=1.6;B.win=win;B.kima=kima;sBoom();say(win?kima+'!':kima,win?'#C8372A':'#7A6A58')}
+function afterBout(){
+  if(B.win){wins++;
+    if(wins>=OPS.length){finish(true);return}
+    $('#midH').textContent=`${B.kima}で、${B.op.name}に勝ち`;
+    $('#midP').textContent=`${wins}人抜き。次は ${OPS[wins].rank}　${OPS[wins].name}。`;
+    mode='mid';show('oMid');
+  }else finish(false);
+}
+function finish(all){
+  mode='end';show('oEnd');
+  const t=all?`トントン紙相撲で全勝優勝！ 横綱 段ボール嵐まで5人抜き`:`トントン紙相撲で${wins}人抜き。${B.op.rank} ${B.op.name}に${B.kima}`;
+  $('#endH').textContent=all?'全勝優勝':`${wins}人抜き`;
+  $('#endP').textContent=all?'横綱まで、机ひとつで取りきった。':`${B.op.rank}　${B.op.name}に、${B.kima}。`;
+  const share=t+' #トントン紙相撲';
+  $('#bX').href='https://x.com/intent/post?text='+encodeURIComponent(share+'\n'+SHARE_URL);
+  $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(share+'\n'+SHARE_URL);$('#bCopy').textContent='コピーしました'}catch(e){$('#bCopy').textContent='コピーできませんでした'}};
+  $('#bCopy').textContent='結果をコピー';
+}
+function show(id){for(const o of document.querySelectorAll('.ov'))o.classList.toggle('on',o.id===id)}
+
+$('#bStart').onclick=async()=>{audio();const ok=await permit();if(!ok){$('#bStart').textContent='センサーが許可されませんでした';return}if(hasCal)newGame();else startCal()};
+$('#bRecal').onclick=async()=>{audio();if(await permit())startCal()};
+$('#bNext').onclick=()=>newBout();
+$('#bAgain').onclick=()=>newGame();
+
+// ---------- 絵 ----------
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function tx(s,x,y,sz,col,disp){ctx.font=disp?`400 ${sz}px "Dela Gothic One",sans-serif`:`700 ${sz}px "Zen Maru Gothic",sans-serif`;ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y)}
+function wrestler(w,px,base,dir,col,ac,s){
+  ctx.save();ctx.translate(px,base-w.h*.25);ctx.rotate(dir*w.th);ctx.scale(dir,1);
+  ctx.fillStyle='rgba(0,0,0,.12)';ctx.beginPath();ctx.ellipse(s*.05,2,s*.28,4,0,0,7);ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-s*.22,0);ctx.lineTo(-s*.16,-s*.36);ctx.quadraticCurveTo(-s*.3,-s*.62,-s*.12,-s*.82);
+  ctx.lineTo(s*.06,-s*.84);ctx.quadraticCurveTo(s*.2,-s*.78,s*.24,-s*.64);ctx.lineTo(s*.42,-s*.6);ctx.lineTo(s*.42,-s*.52);ctx.lineTo(s*.22,-s*.5);
+  ctx.quadraticCurveTo(s*.3,-s*.42,s*.16,-s*.34);ctx.lineTo(s*.2,0);ctx.closePath();
+  ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='rgba(40,25,10,.7)';ctx.stroke();
+  ctx.fillStyle=ac;ctx.fillRect(-s*.19,-s*.42,s*.4,s*.08);
+  ctx.beginPath();ctx.arc(-s*.02,-s*.93,s*.11,0,7);ctx.fillStyle=col;ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.ellipse(-s*.1,-s*1.04,s*.06,s*.035,-.5,0,7);ctx.fillStyle='#2A1E14';ctx.fill();
+  ctx.beginPath();ctx.arc(s*.04,-s*.94,s*.018,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-s*.02,-s*.82);ctx.lineTo(-s*.02,-s*.05);ctx.stroke();
+  ctx.restore();
+}
+function scene(dt){
+  const sh=shake*6;shake=Math.max(0,shake-dt*3);
+  ctx.fillStyle='#C89B6A';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(120,80,40,.18)';ctx.lineWidth=2;for(let i=0;i<14;i++){const y=i*H/14+10;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(W*.3,y+8,W*.7,y-8,W,y+4);ctx.stroke()}
+  const cx=W/2+(Math.random()-.5)*sh,base=H*.5+(Math.random()-.5)*sh,R=Math.min(W*.42,230),s=R*.62;
+  ctx.fillStyle='#A9784A';rr(cx-R*1.25,base,R*2.5,R*.5,8);ctx.fill();
+  ctx.fillStyle='#D9C08E';ctx.beginPath();ctx.ellipse(cx,base,R*1.25,R*.16,0,0,7);ctx.fill();
+  ctx.strokeStyle='#B79A62';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(cx,base,R*1.02,R*.12,0,0,7);ctx.stroke();
+  ctx.fillStyle='#fff';ctx.fillRect(cx-R*.25,base-R*.02,3,R*.04);ctx.fillRect(cx+R*.25-3,base-R*.02,3,R*.04);
+  let x=0,me=null,cpu=null,op=OPS[0];
+  if(B&&(mode==='bout'||mode==='mid'||mode==='end')){x=B.x;me=B.me;cpu=B.cpu;op=B.op}
+  else{if(!demo.me){demo.me=mkW(1);demo.cpu=mkW(1)}stepW(demo.me,dt);stepW(demo.cpu,dt);demo.t-=dt;if(demo.t<=0){demo.t=rnd(.3,.7);demo.me.w+=rnd(-.5,.5);demo.cpu.w+=rnd(-.5,.5);demo.me.vh=rnd(40,90);demo.cpu.vh=rnd(40,90)}me=demo.me;cpu=demo.cpu}
+  const c0=cx-clamp(x,-1.2,1.2)*R*.8,gap=s*.36;
+  wrestler(cpu,c0-gap,base,1,op.col,op.ac,s);
+  wrestler(me,c0+gap,base,-1,ME.col,ME.ac,s);
+  if(B&&mode==='bout'&&B.ch==='tame')tx('ぐっ…',c0-gap,base-s*1.3,22,'#C8372A',true);
+  if(mode==='bout'||mode==='mid'||mode==='end'){
+    tx(`${B.op.rank}　${B.op.name}`,W*.27,H*.08+6,15,'#2A1E14');tx('あなた',W*.73,H*.08+6,15,'#2A1E14');
+    tx(`${wins}人抜き`,W/2,H*.08+30,13,'#5A3B22');
+    const mw=Math.min(W-40,420),mx=(W-mw)/2,my=H*.8;
+    live*=Math.pow(.05,dt);const f=v=>clamp(v/(TH*4),0,1);
+    rr(mx,my,mw,14,7);ctx.fillStyle='rgba(42,30,20,.15)';ctx.fill();
+    rr(mx,my,Math.max(14,mw*f(live)),14,7);ctx.fillStyle=live>TH*3?'#C8372A':live>TH*2?'#E07A3A':live>TH?'#2A1E14':'rgba(42,30,20,.4)';ctx.fill();
+    [[1,'トン'],[2,'ドン'],[3,'はたき']].forEach(([m,l])=>{const xx=mx+mw*m/4;ctx.fillStyle='#2A1E14';ctx.fillRect(xx-1,my-4,2,22);tx(l,xx,my+30,11,'#5A3B22')});
+    tx('叩いた強さ',mx+36,my-14,11,'#5A3B22');
+  }
+  if(mode==='cal'){
+    const mw=Math.min(W-40,420),mx=(W-mw)/2,my=H*.14;live*=Math.pow(.05,dt);
+    rr(mx,my,mw,14,7);ctx.fillStyle='rgba(42,30,20,.15)';ctx.fill();
+    rr(mx,my,Math.max(14,mw*clamp(live/1.5,0,1)),14,7);ctx.fillStyle='#2A1E14';ctx.fill();
+    tx('揺れ',mx+18,my-14,11,'#5A3B22');
+  }
+  if(mt>0&&msg){ctx.globalAlpha=clamp(mt/.4,0,1);tx(msg,W/2,H*.2,Math.min(34,W/10),msgC,true);ctx.globalAlpha=1}
+}
+const demo={me:null,cpu:null,t:0};
+let last=0;
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;mt-=dt;
+  if(mode==='cal')calUpdate(dt);
+  if(mode==='bout')boutUpdate(dt);
+  else if(B&&(mode==='mid'||mode==='end')){stepW(B.me,dt);stepW(B.cpu,dt)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);scene(dt)}
+requestAnimationFrame(loop);
+}
+</script>
+</body></html>
