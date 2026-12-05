@@ -216,8 +216,9 @@ function finish(all){
 }
 function show(id){for(const o of document.querySelectorAll('.ov'))o.classList.toggle('on',o.id===id)}
 
-$('#bStart').onclick=async()=>{audio();const ok=await permit();if(!ok){$('#bStart').textContent='センサーが許可されませんでした';return}if(hasCal)newGame();else startCal()};
-$('#bRecal').onclick=async()=>{audio();if(await permit())startCal()};
+$('#bStart').onclick=async()=>{audio();const ok=await permit();if(!ok){denied();return}if(hasCal)newGame();else startCal()};
+$('#bRecal').onclick=async()=>{audio();if(await permit())startCal();else denied()};
+function denied(){$('#bStart').textContent='センサーが許可されませんでした'}
 $('#bNext').onclick=()=>newBout();
 $('#bAgain').onclick=()=>newGame();
 
