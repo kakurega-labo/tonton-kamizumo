@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>トントン紙相撲（試作 v1.2）</title>
+<title>トントン紙相撲（試作 v1.3）</title>
 <link rel="canonical" href="https://tonton-kamizumo.pages.dev/">
 <meta name="description" content="スマホを平らな所に置いて、そのそばを叩く。叩き方で紙の力士が取る、ひとり紙相撲。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -94,12 +94,12 @@ const lm=()=>Math.hypot(S.lx,S.ly,S.lz);
 let live=0,ignoreUntil=0;
 let dOn=false,dPk=0,dLast=0;
 function detect(m,th,cb){const n=performance.now();if(n<ignoreUntil){dOn=false;return}
-  if(!dOn){if(m>th&&n-dLast>90){dOn=true;dPk=m}}else{dPk=Math.max(dPk,m);if(m<th*.5){dOn=false;dLast=n;cb(dPk,n)}}}
+  if(!dOn){if(m>th&&n-dLast>140){dOn=true;dPk=m}}else{dPk=Math.max(dPk,m);if(m<th*.5){dOn=false;dLast=n;cb(dPk,n)}}}
 function onMotion(e){
   const a=e.acceleration,g=e.accelerationIncludingGravity||{};
   if(a&&a.x!=null){S.lx=a.x;S.ly=a.y||0;S.lz=a.z||0}
   else{const x=g.x||0,y=g.y||0,z=g.z||0;gx+=(x-gx)*.1;gy+=(y-gy)*.1;gz+=(z-gz)*.1;S.lx=x-gx;S.ly=y-gy;S.lz=z-gz}
-  S.n++;const m=lm();if(m<TH*10)live=Math.max(live,m);
+  S.n++;const m=lm();if(m<NORM*6)live=Math.max(live,m);
   if(mode==='cal')calMotion(m);
   else if(mode==='bout'&&B.phase==='go')detect(m,TH,tap);
 }
@@ -112,13 +112,14 @@ async function permit(){
   if(!S.on){addEventListener('devicemotion',onMotion);S.on=true}
   return true;
 }
-let hz=0;setInterval(()=>{hz=S.n;S.n=0;$('#st').textContent=`v1.2・動き ${hz}回/秒・しきい値 ${TH.toFixed(2)}`},1000);
+let hz=0;setInterval(()=>{hz=S.n;S.n=0;$('#st').textContent=`v1.3・動き ${hz}回/秒・しきい値 ${TH.toFixed(2)}・ふつう ${NORM.toFixed(2)}`},1000);
 // 画面にさわった揺れは数えない
 addEventListener('touchstart',()=>{ignoreUntil=performance.now()+300;if(mode==='bout'&&B.phase==='go')say('画面じゃなくて、置いた所を','#7A6A58')},{passive:true});
 
 // ---------- 感度合わせ ----------
 let TH=.5;try{const v=parseFloat(localStorage.getItem('tonton_th'));if(v>0)TH=v}catch(e){}
-let hasCal=false;try{hasCal=!!localStorage.getItem('tonton_th')}catch(e){}
+let NORM=TH*2.2;try{const v=parseFloat(localStorage.getItem('tonton_norm'));if(v>0)NORM=v}catch(e){}
+let hasCal=false;try{hasCal=!!localStorage.getItem('tonton_norm')}catch(e){}
 const cal={step:0,t:0,noise:0,peaks:[],tmp:.15};
 function startCal(){mode='cal';cal.step=0;cal.t=0;cal.noise=0;cal.peaks=[];show('oCal');setCal('スマホを平らな所に置いて','画面を上にして置き、手をはなしてください。')}
 function setCal(h,p){$('#calH').textContent=h;$('#calP').textContent=p}
@@ -134,7 +135,8 @@ function calUpdate(dt){
 function finishCal(){
   const p=cal.peaks.slice().sort((a,b)=>a-b);
   TH=Math.max(cal.noise*2.5,p[0]*.45,.08);
-  try{localStorage.setItem('tonton_th',String(TH))}catch(e){}
+  NORM=Math.max(p[1],TH*1.3);
+  try{localStorage.setItem('tonton_th',String(TH));localStorage.setItem('tonton_norm',String(NORM))}catch(e){}
   hasCal=true;setCal('感度を合わせました','');setTimeout(()=>newGame(),700);
 }
 
@@ -158,19 +160,19 @@ function newBout(){
 function newGame(){wins=0;newBout()}
 
 function tap(pk,n){
-  if(pk>TH*10){say('スマホに当たった','#7A6A58');return}
-  const k=clamp(pk/TH,1,6);lastPk=pk;lastK=k;
+  if(pk>NORM*6){say('スマホに当たった','#7A6A58');return}
+  const k=clamp(pk/NORM,.3,4);lastPk=pk;lastK=k;
   const gap=n-B.lastTap;B.lastTap=n;
-  sThump(k);shake=Math.min(1,.2+k*.12);
+  sThump(k*1.6);shake=Math.min(1,.15+k*.2);
   const me=B.me,c=B.cpu;
-  me.vh=Math.max(me.vh,40+k*25);c.vh=Math.max(c.vh,30+k*20);
-  me.w+=(Math.random()-.5)*k*(k>=2?.9:.4);c.w+=(Math.random()-.5)*k*.35;
+  me.vh=Math.max(me.vh,40+k*45);c.vh=Math.max(c.vh,30+k*35);
+  me.w+=(Math.random()-.5)*k*(k>=1.7?1.6:.6);c.w+=(Math.random()-.5)*k*.6;
   if(gap<230){B.hold=.6;me.w*=.4;me.th*=.7;B.x+=.015;B.last='こらえる';say('こらえる','#2E4E86')}
-  else if(gap>600&&k>=3){
+  else if(gap>600&&k>=2.6){
     if(B.ch==='charge'){c.w+=7;B.last='はたき込み';say('はたき込み!')}
     else{me.w+=(Math.random()<.5?-1:1)*2;B.last='空振り';say('空振り…','#7A6A58')}
   }
-  else if(k>=2){B.x+=.15;c.w-=.8;B.last='突っ張り';say('突っ張り')}
+  else if(k>=1.7){B.x+=.15;c.w-=.8;B.last='突っ張り';say('突っ張り')}
   else{B.x+=.08;B.last='押し';say('押し','#2A1E14')}
 }
 
@@ -261,10 +263,10 @@ function scene(dt){
     tx(`${B.op.rank}　${B.op.name}`,W*.27,H*.08+6,15,'#2A1E14');tx('あなた',W*.73,H*.08+6,15,'#2A1E14');
     tx(`${wins}人抜き`,W/2,H*.08+30,13,'#5A3B22');
     const mw=Math.min(W-40,420),mx=(W-mw)/2,my=H*.8;
-    live*=Math.pow(.05,dt);const f=v=>clamp(v/(TH*4),0,1);
+    live*=Math.pow(.05,dt);const f=v=>clamp(v/(NORM*3.2),0,1);
     rr(mx,my,mw,14,7);ctx.fillStyle='rgba(42,30,20,.15)';ctx.fill();
-    rr(mx,my,Math.max(14,mw*f(live)),14,7);ctx.fillStyle=live>TH*3?'#C8372A':live>TH*2?'#E07A3A':live>TH?'#2A1E14':'rgba(42,30,20,.4)';ctx.fill();
-    [[1,'トン'],[2,'ドン'],[3,'はたき']].forEach(([m,l])=>{const xx=mx+mw*m/4;ctx.fillStyle='#2A1E14';ctx.fillRect(xx-1,my-4,2,22);tx(l,xx,my+30,11,'#5A3B22')});
+    rr(mx,my,Math.max(14,mw*f(live)),14,7);ctx.fillStyle=live>NORM*2.6?'#C8372A':live>NORM*1.7?'#E07A3A':live>TH?'#2A1E14':'rgba(42,30,20,.4)';ctx.fill();
+    [[1,'トン'],[1.7,'ドン'],[2.6,'はたき']].forEach(([m,l])=>{const xx=mx+mw*m/3.2;ctx.fillStyle='#2A1E14';ctx.fillRect(xx-1,my-4,2,22);tx(l,xx,my+30,11,'#5A3B22')});
     tx('叩いた強さ',mx+36,my-14,11,'#5A3B22');
   }
   if(mode==='cal'){
