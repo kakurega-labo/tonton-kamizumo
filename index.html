@@ -1,9 +1,25 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>トントン紙相撲（試作 v1.11）</title>
+<title>トントン紙相撲</title>
+<meta name="description" content="スマホを平らな所に置いて、そのそばを叩く。トンで押し、ドン！で突っ張り、連打でこらえる。叩き方で紙の力士が取る、ひとり紙相撲。">
+<meta name="theme-color" content="#C89B6A">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tonton-kamizumo.pages.dev/">
+<meta property="og:title" content="トントン紙相撲">
+<meta property="og:description" content="スマホを平らな所に置いて、そのそばを叩く。トンで押し、ドン！で突っ張り、連打でこらえる。叩き方で紙の力士が取る、ひとり紙相撲。">
+<meta property="og:image" content="https://tonton-kamizumo.pages.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="トントン紙相撲">
+<meta name="twitter:description" content="スマホを平らな所に置いて、そのそばを叩く。トンで押し、ドン！で突っ張り、連打でこらえる。叩き方で紙の力士が取る、ひとり紙相撲。">
+<meta name="twitter:image" content="https://tonton-kamizumo.pages.dev/og.png">
 <link rel="canonical" href="https://tonton-kamizumo.pages.dev/">
-<meta name="description" content="スマホを平らな所に置いて、そのそばを叩く。叩き方で紙の力士が取る、ひとり紙相撲。">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
@@ -115,7 +131,7 @@ a.btn{text-align:center;line-height:48px;text-decoration:none}
   <div class="vs">対</div>
   <div class="pl me"><i id="hMC" style="background:#2E4E86"></i><div><small id="hMR"></small><b id="hMN">あなた</b></div></div>
 </div><div id="prog"></div></div>
-<div id="st"></div>
+
 
 <script>
 {
@@ -161,7 +177,7 @@ async function permit(){
   if(!S.on){addEventListener('devicemotion',onMotion);S.on=true}
   return true;
 }
-let hz=0;setInterval(()=>{hz=S.n;S.n=0;$('#st').textContent=`v1.11・動き ${hz}回/秒・しきい値 ${TH.toFixed(2)}・ふつう ${NORM.toFixed(2)}`},1000);
+setInterval(()=>{S.n=0},1000);
 // 画面にさわった揺れは数えない
 addEventListener('touchstart',()=>{ignoreUntil=performance.now()+300;if(mode==='bout'&&B.phase==='go')say('画面じゃなくて\nスマホのそばを叩く','#7A6A58')},{passive:true});
 
@@ -448,7 +464,6 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
   else if(B&&(mode==='mid'||mode==='end')){stepW(B.me,dt);stepW(B.cpu,dt)}
   ctx.setTransform(dpr,0,0,dpr,0,0);scene(dt)}
 requestAnimationFrame(loop);
-if(location.hash==='#demo'){newGame();window.__d={get B(){return B},win:()=>{B.x=1.2},lose:()=>{B.me.th=1.2},mid:()=>{B.phase='end';B.win=true;B.kima='突き出し';B.t=0}}}
 }
 </script>
 </body></html>
