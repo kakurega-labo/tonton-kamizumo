@@ -109,14 +109,14 @@ a.btn{text-align:center;line-height:48px;text-decoration:none}
   <h2 id="midH"></h2>
   <p id="midP"></p>
   <button class="btn" id="bNext">次の取組へ</button>
+  <button class="btn sub" id="bHome1">タイトルに戻る</button>
 </div></div>
 
 <div class="ov" id="oEnd"><div class="box">
   <h2 id="endH"></h2>
   <p id="endP"></p>
-  <button class="btn" id="bCopy">結果をコピー</button>
-  <a class="btn dark" id="bX" href="#" target="_blank" rel="noopener">Xにポスト</a>
-  <button class="btn sub" id="bAgain">もう一度（序ノ口から）</button>
+  <div class="row2"><button class="btn" id="bShare">共有する</button><a class="btn dark" id="bX" href="#" target="_blank" rel="noopener">Xにポスト</a></div>
+  <button class="btn sub" id="bHome2">タイトルに戻る</button>
 </div></div>
 <div id="oMake"><div class="mk">
   <div class="mkh"><button id="mkBack">← もどる</button><h2>自分の力士を切る</h2><i></i></div>
@@ -231,6 +231,13 @@ function measure(poly){
   return {area:area/(cw*ch),base:base/cw,com:cy/area/ch,height:(bot-top+1)/ch,width:maxW/cw,maxY};
 }
 function toP(m){if(!m)return DEFP;return{stab:clamp(.5+m.base*1.2,.6,1.6),ca:clamp(.15+m.base*.45,.18,.55),G:clamp(6+m.com*13.3,6,15),mass:clamp(m.area/.3,.5,1.8),reach:clamp(.6+(m.width-.4)*1.3,.6,1.4)}}
+// 切った形に、まわしとちょんまげをつける（k：1あたりの大きさ）
+function dress(g,poly,k,col,ac){
+  const top=Math.min(...poly.map(p=>p[1])),hgt=-top;
+  g.beginPath();poly.forEach(([x,y],i)=>i?g.lineTo(x*k,y*k):g.moveTo(x*k,y*k));g.closePath();g.fillStyle=col;g.fill();
+  g.save();g.clip();g.fillStyle=ac;g.fillRect(-k,(-.41*hgt)*k,2*k,.075*hgt*k);g.restore();
+  g.fillStyle='#2A1E14';g.beginPath();g.ellipse(-.07*k,(top-.015)*k,.06*k,.035*k,-.5,0,7);g.fill();
+}
 function myPoly(){const f=fullPoly(MY.pts);if(!f)return null;const my=Math.max(...f.map(p=>p[1]));return f.map(([x,y])=>[x,y-my])}
 let MYPOLY=myPoly(),MYP=MY.P||DEFP;
 let mode='title',B=null,wins=0,shake=0,msg='',msgC='#C8372A',mt=0,lastPk=0,lastK=0;
@@ -261,7 +268,7 @@ function tap(pk,n){
 }
 
 function stepW(w,dt,sup){
-  if(w.fall){w.fall+=dt;const t=Math.sign(w.th)||1;w.th+=(t*1.6-w.th)*Math.min(1,dt*6)}
+  if(w.fall){w.fall+=dt;w.th=clamp(w.th,-.6,.6)}
   else{const K=18*w.stab,G=w.G||10,ca=w.ca||.35;let a=-K*clamp(w.th,-ca,ca)+G*Math.sin(w.th)-3*w.w;
     w.nos=Math.max(0,(w.nos||0)-dt);if(sup&&!w.nos&&w.th>.3)a-=(w.th-.3)*60+w.w*4;
     w.w+=a*dt;w.th+=w.w*dt}
@@ -280,28 +287,32 @@ function boutUpdate(dt){
     if(B.chT<=0){B.ch='charge';B.chT=.5;c.w+=2;B.x-=op.pow*(held?.4:1)/Math.sqrt(MYP.mass);me.w-=(held?.4:1.3)/Math.sqrt(MYP.mass);sThump(3);shake=1;c.vh=160;me.vh=120;say(held?'こらえた!':'相手の突進!',held?'#2E4E86':'#C8372A')}}
   else if(B.ch==='charge'){B.chT-=dt;if(B.chT<=0){B.ch='none';B.nextCh=rnd(...op.ch)}}
   if(Math.abs(c.th)>1){c.fall=.001;end(true,B.last==='はたき込み'?'はたき込み':'突き倒し')}
-  else if(Math.abs(me.th)>1){me.fall=.001;end(false,'叩きすぎて、ひとりで倒れた')}
+  else if(Math.abs(me.th)>1){me.fall=.001;end(false,'自分から倒れた')}
   else if(B.x>=1){c.fall=.001;c.th=-.2;end(true,B.last==='突っ張り'?'突き出し':'寄り切り')}
-  else if(B.x<=-1){me.fall=.001;me.th=-.2;end(false,'寄り切られ')}
+  else if(B.x<=-1){me.fall=.001;me.th=-.2;end(false,'寄り切られた')}
 }
 function end(win,kima){B.phase='end';B.t=1.6;B.win=win;B.kima=kima;sBoom();say(win?kima+'!':kima,win?'#C8372A':'#7A6A58')}
 function afterBout(){
   if(B.win){wins++;
     if(wins>=OPS.length){finish(true);return}
     $('#midH').innerHTML=`<span class="nw">${B.kima}で、</span><span class="nw">${B.op.name}に勝ち</span>`;
-    $('#midP').innerHTML=`<span class="nw">番付が上がった。</span><span class="nw">${MYR[wins-1]} → <b>${MYR[wins]}</b></span><br><span class="nw">次の相手は ${OPS[wins].rank}　${OPS[wins].name}。</span>`;
+    $('#midP').innerHTML=`<span class="nw">${MY.name}の番付が上がった。</span><span class="nw">${MYR[wins-1]} → <b>${MYR[wins]}</b></span><br><span class="nw">次の相手は ${OPS[wins].rank}　${OPS[wins].name}。</span>`;
     mode='mid';show('oMid');
   }else finish(false);
 }
 function finish(all){
   mode='end';show('oEnd');
-  const t=all?`トントン紙相撲で${MY.name}が全勝優勝！ 横綱 段ボール嵐まで5人抜きで、番付は横綱`:`トントン紙相撲で${MY.name}が${wins}人抜き、番付は${MYR[wins]}。${B.op.rank} ${B.op.name}に${B.kima}`;
+  const nm=MY.name,opn=`${B.op.rank} ${B.op.name}`,why=B.kima==='自分から倒れた'?`${opn}との一番で、叩きすぎて自分から倒れた`:`${opn}に寄り切られた`;
+  const t=all?`トントン紙相撲で、${nm}が全勝優勝！ 横綱 段ボール嵐まで5人抜きで、${nm}の番付は横綱に。`:`トントン紙相撲で、${nm}が${wins}人抜き（${nm}の番付は${MYR[wins]}）。${why}。`;
   $('#endH').textContent=all?'全勝優勝':`${wins}人抜き`;
-  $('#endP').innerHTML=all?'<span class="nw">横綱まで、</span><span class="nw">トントンだけで取りきった。</span><br><span class="nw">番付は 横綱。</span>':`<span class="nw">番付は ${MYR[wins]}。</span><br><span class="nw">${B.op.rank}　${B.op.name}に、</span><span class="nw">${B.kima}。</span>`;
+  $('#endP').innerHTML=all?`<span class="nw">横綱 段ボール嵐まで、</span><span class="nw">トントンだけで取りきった。</span><br><span class="nw">${nm}の番付は 横綱に。</span>`
+    :`<span class="nw">${nm}の番付は ${MYR[wins]}。</span><br>`+(B.kima==='自分から倒れた'?`<span class="nw">${opn}との一番で、</span><span class="nw">叩きすぎて自分から倒れた。</span>`:`<span class="nw">${opn}に、</span><span class="nw">寄り切られた。</span>`);
   const share=t+' #トントン紙相撲';
   $('#bX').href='https://x.com/intent/post?text='+encodeURIComponent(share+'\n'+SHARE_URL);
-  $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(share+'\n'+SHARE_URL);$('#bCopy').textContent='コピーしました'}catch(e){$('#bCopy').textContent='コピーできませんでした'}};
-  $('#bCopy').textContent='結果をコピー';
+  $('#bShare').textContent='共有する';
+  $('#bShare').onclick=async()=>{
+    if(navigator.share){try{await navigator.share({text:share,url:SHARE_URL})}catch(e){}return}
+    try{await navigator.clipboard.writeText(share+'\n'+SHARE_URL);$('#bShare').textContent='コピーしました'}catch(e){$('#bShare').textContent='共有できませんでした'}};
 }
 function show(id){for(const o of document.querySelectorAll('.ov'))o.classList.toggle('on',o.id===id);$('#hud').classList.toggle('on',id!=='oTitle'&&id!=='oCal'&&!!B)}
 function hud(){const op=B.op;$('#hC').style.background=op.col;$('#hR').textContent=op.rank;$('#hN').textContent=op.name;$('#hMR').textContent=MYR[wins];$('#hMN').textContent=MY.name;$('#hMC').style.background=MY.col;
@@ -351,7 +362,7 @@ function mkPaint(t=1){
     path(hp,true);mg.fillStyle=PAPER;mg.fill();
     path(hp.map(([x,y])=>[-x*f,y]),true);mg.fillStyle=f<0?BACK:PAPER;mg.fill();return}
   // done：開いた力士
-  const fp=fullPoly(mkPts);if(fp){path(fp,true);mg.fillStyle=mkCol;mg.fill()}
+  const fp=fullPoly(mkPts);if(fp){const my=Math.max(...fp.map(p=>p[1]));mg.save();mg.translate(w/2,(my+1.3)/1.3*h);dress(mg,fp.map(([x,y])=>[x,y-my]),k,mkCol,ME.ac);mg.restore()}
   mg.setLineDash([4*dpr,5*dpr]);mg.strokeStyle='rgba(255,255,255,.35)';mg.lineWidth=1;mg.beginPath();mg.moveTo(fx,0);mg.lineTo(fx,h);mg.stroke();mg.setLineDash([])
 }
 function mkStats(){
@@ -379,15 +390,18 @@ $('#mkOk').onclick=()=>{
   mkClose();
 };
 const mkRO=new ResizeObserver(()=>{if($('#oMake').classList.contains('on'))mkFit()});mkRO.observe($('#mkWrap'));
-$('#bAgain').onclick=()=>newGame();
+function goHome(){mode='title';show('oTitle')}
+$('#bHome1').onclick=goHome;$('#bHome2').onclick=goHome;
 
 // ---------- 絵 ----------
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
 function tx(s,x,y,sz,col,disp){ctx.font=disp?`400 ${sz}px "Dela Gothic One",sans-serif`:`700 ${sz}px "Zen Maru Gothic",sans-serif`;ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y)}
 function wrestler(w,px,base,dir,col,ac,s,poly){
-  ctx.save();ctx.translate(px,base-w.h*.25);ctx.rotate(dir*w.th);ctx.scale(dir,1);
+  const fl=w.fall?Math.min(1,w.fall/.35):0,fe=fl*fl*(3-2*fl);
+  ctx.save();ctx.translate(px,base-w.h*.25);ctx.rotate(dir*w.th*(1-fe));ctx.scale(dir,1-.8*fe);
+  if(fe>0){ctx.globalAlpha=1;}
   ctx.fillStyle='rgba(0,0,0,.12)';ctx.beginPath();ctx.ellipse(s*.05,2,s*.28,4,0,0,7);ctx.fill();
-  if(poly){const k=s*.82;ctx.beginPath();poly.forEach(([x,y],i)=>i?ctx.lineTo(x*k,y*k):ctx.moveTo(x*k,y*k));ctx.closePath();ctx.fillStyle=col;ctx.fill();ctx.restore();return}
+  if(poly){dress(ctx,poly,s*.82,col,ac);ctx.restore();return}
   ctx.beginPath();
   ctx.moveTo(-s*.22,0);ctx.lineTo(-s*.16,-s*.36);ctx.quadraticCurveTo(-s*.3,-s*.62,-s*.12,-s*.82);
   ctx.lineTo(s*.06,-s*.84);ctx.quadraticCurveTo(s*.2,-s*.78,s*.24,-s*.64);ctx.lineTo(s*.42,-s*.6);ctx.lineTo(s*.42,-s*.52);ctx.lineTo(s*.22,-s*.5);
@@ -406,7 +420,7 @@ function scene(dt){
   ctx.strokeStyle='rgba(120,80,40,.18)';ctx.lineWidth=2;for(let i=0;i<10;i++){const y=i*H/14+10;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(W*.3,y+8,W*.7,y-8,W,y+4);ctx.stroke()}
   // 箱の土俵：上の面は画面の左右いっぱい、前の面は画面の下まで
   const T=Math.max(H*.40,150)+jy,F=Math.max(H*.70,T+150)+jy,cx=W/2+jx,cy=T+(F-T)*.52;
-  const rx=Math.min(W*.42,300),ry=(F-T)*.34,s=Math.min(W*.24,(F-T)*.8,170);
+  const rx=Math.min(W*.38,280),ry=(F-T)*.34,s=Math.min(W*.24,(F-T)*.8,170);
   ctx.fillStyle='rgba(60,35,15,.25)';ctx.beginPath();ctx.moveTo(W*.08+jx,T+6);ctx.lineTo(W*.92+jx,T+6);ctx.lineTo(W+20,F+6);ctx.lineTo(-20,F+6);ctx.fill();
   const g=ctx.createLinearGradient(0,T,0,F);g.addColorStop(0,'#CFB27C');g.addColorStop(1,'#E2CB98');
   ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(W*.08+jx,T);ctx.lineTo(W*.92+jx,T);ctx.lineTo(W+20,F);ctx.lineTo(-20,F);ctx.closePath();ctx.fill();
@@ -419,10 +433,8 @@ function scene(dt){
   let x=0,me=null,cpu=null,op=OPS[0];
   if(B&&(mode==='bout'||mode==='mid'||mode==='end')){x=B.x;me=B.me;cpu=B.cpu;op=B.op}
   else{if(!demo.me){demo.me=mkW(1);demo.cpu=mkW(1)}stepW(demo.me,dt);stepW(demo.cpu,dt);demo.t-=dt;if(demo.t<=0){demo.t=rnd(.3,.7);demo.me.w+=rnd(-.5,.5);demo.cpu.w+=rnd(-.5,.5);demo.me.vh=rnd(40,90);demo.cpu.vh=rnd(40,90)}me=demo.me;cpu=demo.cpu}
-  const c0=cx-clamp(x,-1.1,1.1)*rx*.62,gap=s*.36;
-  // 倒れても土俵の中に収める
-  const inR=(px,w)=>w.fall?clamp(px,cx-rx+s*.95,cx+rx-s*.95):px;
-  const pc=inR(c0-gap,cpu),pm=inR(c0+gap,me);
+  const gap=s*.36,c0=cx-clamp(x,-1.05,1.05)*(rx-gap);
+  const pc=c0-gap,pm=c0+gap;
   wrestler(cpu,pc,cy,1,op.col,op.ac,s);
   wrestler(me,pm,cy,-1,MY.col,ME.ac,s,MYPOLY);
   if(B&&mode==='bout'&&B.ch==='tame')tx('ぐっ…',clamp(pc,50,W-50),cy-s*1.3,22,'#C8372A',true);
